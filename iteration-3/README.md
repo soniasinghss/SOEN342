@@ -1,0 +1,49 @@
+# Clinic Appointment System – Iteration III: Persistence (SQLite)
+
+All domain objects are stored in SQLite: professionals, availability slots, patients,
+resources, medical services (with their resource requirements), appointments and resource allocations.
+The app loads the database when it starts and saves after every operation, so data survives a restart.
+
+## Run
+```bash
+mvn test                                                 # booking tests + persistence tests (real SQLite)
+mvn -q compile exec:java                                 # menu, data kept in ./clinic.db
+mvn -q compile exec:java -Dexec.args="--db other.db"     # use another database file
+mvn -q compile exec:java -Dexec.args=--reset             # delete the file and start again from sample data
+mvn -q compile exec:java -Dexec.args=--demo              # scripted walkthrough on an in-memory DB
+```
+A new (empty) database is filled with the sample data from the spec on first start.
+Menu option **6) Database status** shows the row count of every table.
+`*.db` files are git-ignored.
+
+## Design (Fowler's data source patterns)
+| Pattern | Where |
+|---|---|
+| **Data Mapper**: domain classes know nothing about SQL | `persistence/*Mapper` (one per class) |
+| **Identity Map**: one object per row, so foreign keys resolve to shared objects | `IdentityMap`, used while loading |
+| **Foreign Key Mapping** | slot → professional, appointment → patient / slot / service |
+| **Association Table Mapping** | `resource_requirement` (MedicalService ↔ Resource + quantity) |
+| **Dependent Mapping** | `resource_allocation` rows are owned by their appointment (replaced on save, cascade on delete) |
+| **Embedded Value** | `TimeSlot` → `date`, `start_time`, `end_time` columns |
+| **Facade** | `ClinicStore.load()` / `save(clinic)`: the only persistence API the app uses |
+
+`save()` writes everything in **one transaction** (all or nothing) and is safe to repeat:
+rows are inserted or updated (UPSERT) and never duplicated. Appointments still being booked
+(PENDING) are not saved.
+
+The schema enforces several business rules itself (see `docs/system-data-model.png`):
+start time before end time, one BOOKED appointment per slot, no two slots of a professional starting
+at the same time, valid enum values, foreign keys (`PRAGMA foreign_keys = ON`).
+
+## Files
+- `src/main/resources/schema.sql`: the schema (applied automatically; idempotent)
+- `src/main/java/clinic/persistence/`: `Database`, `ClinicStore`, the mappers, `IdentityMap`, `DataAccessException`
+- domain changes: only small `restore…` methods so mappers can rebuild objects with their saved ids/status
+- `docs/system-data-model.puml/.png`: **System Data Model** (UML)
+- `docs/persistence-class-diagram.puml/.png`: persistence classes, for the updated class diagram
+
+## Adding a new class (e.g. waiting list, referral)
+1. Add its `CREATE TABLE IF NOT EXISTS` to `schema.sql` (FKs to existing tables).
+2. Write a `XxxMapper` with `loadAll(c, clinic, …identity maps it needs)` and `save(c, x)` (UPSERT).
+3. Call it from `ClinicStore.load()` and `save()`, placed after the tables it references.
+4. Add the table to `docs/system-data-model.puml` and a round-trip test in `PersistenceTest`.

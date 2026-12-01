@@ -1,0 +1,96 @@
+@startuml system-data-model
+title System Data Model (SQLite) - Clinic Appointment System, Iteration III
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 70
+hide circle
+hide methods
+
+
+class professional << (T,#DDEEFF) table >> {
+  <b><u>id</u></b> : TEXT
+  first_name : TEXT NOT NULL
+  last_name : TEXT NOT NULL
+  title : TEXT NOT NULL
+  specialty : TEXT NOT NULL
+}
+
+class availability_slot << (T,#DDEEFF) table >> {
+  <b><u>id</u></b> : INTEGER
+  <i>professional_id</i> : TEXT NOT NULL
+  slot_date : TEXT NOT NULL
+  start_time : TEXT NOT NULL
+  end_time : TEXT NOT NULL
+  status : TEXT NOT NULL {OPEN | BOOKED}
+  --
+  CHECK (start_time < end_time)
+  UNIQUE (professional_id, slot_date, start_time)
+}
+
+class patient << (T,#DDEEFF) table >> {
+  <b><u>id</u></b> : INTEGER
+  first_name : TEXT NOT NULL
+  last_name : TEXT NOT NULL
+  telephone : TEXT NOT NULL
+  ramq_no : TEXT UNIQUE [0..1]
+  insurance : TEXT [0..1]
+}
+
+class appointment << (T,#DDEEFF) table >> {
+  <b><u>id</u></b> : INTEGER
+  channel : TEXT NOT NULL {WALK_IN | PHONE}
+  status : TEXT NOT NULL {BOOKED | CANCELLED}
+  <i>patient_id</i> : INTEGER NOT NULL
+  <i>slot_id</i> : INTEGER NOT NULL
+  <i>service_name</i> : TEXT NOT NULL
+  --
+  UNIQUE (slot_id) WHERE status = 'BOOKED'
+}
+
+class medical_service << (T,#DDEEFF) table >> {
+  <b><u>name</u></b> : TEXT
+}
+
+class resource << (T,#DDEEFF) table >> {
+  <b><u>name</u></b> : TEXT
+  kind : TEXT NOT NULL {ROOM | EQUIPMENT | ROLE}
+  capacity : INTEGER NOT NULL >= 1
+}
+
+class resource_requirement << (T,#DDEEFF) table >> {
+  <b><u><i>service_name</i></u></b> : TEXT
+  <b><u><i>resource_name</i></u></b> : TEXT
+  quantity : INTEGER NOT NULL >= 1
+}
+
+class resource_allocation << (T,#DDEEFF) table >> {
+  <b><u>id</u></b> : INTEGER AUTOINCREMENT
+  <i>appointment_id</i> : INTEGER NOT NULL
+  <i>resource_name</i> : TEXT NOT NULL
+  quantity : INTEGER NOT NULL >= 1
+  alloc_date : TEXT NOT NULL
+  start_time : TEXT NOT NULL
+  end_time : TEXT NOT NULL
+  --
+  CHECK (start_time < end_time)
+}
+
+professional "1" -- "0..*" availability_slot : offers >
+availability_slot "1" -- "0..*" appointment : booked in >
+patient "1" -- "0..*" appointment : has >
+medical_service "1" -- "0..*" appointment : for <
+medical_service "1" *-- "0..*" resource_requirement : needs >
+resource "1" -- "0..*" resource_requirement
+appointment "1" *-- "0..*" resource_allocation : reserves >\n(ON DELETE CASCADE)
+resource "1" -- "0..*" resource_allocation
+
+legend bottom left
+  <b><u>bold underlined</u></b> = primary key, <i>italic</i> = foreign key
+  Dates are ISO text 'YYYY-MM-DD', times 'HH:MM' (text order = time order).
+  PENDING appointments (booking in progress) are not stored.
+  A slot holds at most one BOOKED appointment; cancelled ones may share it.
+endlegend
+
+@enduml
