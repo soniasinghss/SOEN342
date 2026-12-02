@@ -15,6 +15,8 @@ public class Appointment {
     private final int id;
     private final Channel channel;
     private Status status = Status.PENDING;
+    // Iteration III: referral retained for calendar filtering.
+    private Referral referral;
     private Patient patient;
     private AvailabilitySlot slot;
     private MedicalService service;
@@ -35,6 +37,21 @@ public class Appointment {
         a.slot = slot;
         a.service = service;
         a.allocations = new ArrayList<>(allocations);
+        return a;
+    }
+
+    public Referral getReferral() { return referral; }
+
+    public void setReferral(Referral referral) {
+        requireStatus(Status.PENDING);
+        this.referral = referral;
+    }
+
+    /** Persistence overload; preserves the original restore API. */
+    public static Appointment restore(int id, Channel channel, Status status, Patient patient,
+            AvailabilitySlot slot, MedicalService service, List<ResourceAllocation> allocations, Referral referral) {
+        Appointment a = restore(id, channel, status, patient, slot, service, allocations);
+        a.referral = referral;
         return a;
     }
 

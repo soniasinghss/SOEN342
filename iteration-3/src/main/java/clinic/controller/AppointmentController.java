@@ -54,6 +54,12 @@ public class AppointmentController {
         return patient;
     }
 
+    // Iteration III: capture the optional referral before confirming a booking.
+    public void recordReferral(clinic.domain.Referral referral) {
+        requireBooking();
+        current.setReferral(referral);
+    }
+
     /** SO4: selectSlot(slotId, serviceName) - returns the resources that will be reserved. */
     public List<ResourceRequirement> selectSlot(int slotId, String serviceName) {
         requireBooking();

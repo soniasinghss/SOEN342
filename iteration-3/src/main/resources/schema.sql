@@ -57,6 +57,16 @@ CREATE TABLE IF NOT EXISTS appointment (
     service_name  TEXT    NOT NULL REFERENCES medical_service(name)
 );
 
+-- Iteration III: optional referral, dependent on its appointment.
+CREATE TABLE IF NOT EXISTS appointment_referral (
+    appointment_id INTEGER PRIMARY KEY REFERENCES appointment(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (length(trim(type)) > 0),
+    referring_professional TEXT NOT NULL CHECK (length(trim(referring_professional)) > 0),
+    requested_specialty TEXT,
+    requested_professional TEXT,
+    CHECK (coalesce(length(trim(requested_specialty)),0) > 0 OR coalesce(length(trim(requested_professional)),0) > 0)
+);
+
 -- a slot holds at most one BOOKED appointment (cancelled ones may share it)
 CREATE UNIQUE INDEX IF NOT EXISTS ux_appointment_booked_slot
     ON appointment(slot_id) WHERE status = 'BOOKED';

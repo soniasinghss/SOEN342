@@ -93,4 +93,12 @@ legend bottom left
   A slot holds at most one BOOKED appointment; cancelled ones may share it.
 endlegend
 
+class appointment_referral << (T,#DDEEFF) table >> {
+  <b><u><i>appointment_id</i></u></b> : INTEGER
+  type : TEXT NOT NULL
+  referring_professional : TEXT NOT NULL
+  requested_specialty : TEXT [0..1]
+  requested_professional : TEXT [0..1]
+}
+appointment "1" *-- "0..1" appointment_referral
 @enduml

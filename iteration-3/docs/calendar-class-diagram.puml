@@ -1,0 +1,49 @@
+@startuml
+skinparam classAttributeIconSize 0
+class ConsoleApp
+class CalendarExportController {
+ +exportAppointments(criteria, destination): int
+ -matches(a, criteria): boolean
+ -toEvent(a): CalendarEvent
+}
+class CalendarExportCriteria <<record>>
+enum FilterType {
+ PROFESSIONAL
+ PATIENT
+ REFERRAL_TYPE
+}
+class CalendarEvent <<record>>
+interface CalendarGateway {
+ +export(events, destination): void
+}
+class ICal4jGateway
+class Clinic
+class AppointmentBook
+class Appointment
+class Referral <<record>>
+class Patient
+class AvailabilitySlot
+class Professional
+class TimeSlot <<record>>
+class AppointmentController
+class AppointmentMapper
+ConsoleApp --> CalendarExportController
+ConsoleApp ..> CalendarExportCriteria
+ConsoleApp ..> ICal4jGateway
+CalendarExportController --> Clinic
+CalendarExportController --> CalendarGateway
+CalendarExportController ..> CalendarExportCriteria
+CalendarExportController ..> CalendarEvent
+CalendarExportCriteria --> FilterType
+ICal4jGateway ..|> CalendarGateway
+CalendarGateway ..> CalendarEvent
+Clinic --> AppointmentBook
+AppointmentBook --> "0..*" Appointment
+Appointment --> "0..1" Referral
+Appointment --> Patient
+Appointment --> AvailabilitySlot
+AvailabilitySlot --> Professional
+AvailabilitySlot --> TimeSlot
+AppointmentController ..> Referral
+AppointmentMapper ..> Referral
+@enduml

@@ -1,0 +1,164 @@
+@startuml persistence-class-diagram
+title Iteration III - Implementation Class Diagram
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+left to right direction
+
+package clinic.ui {
+  class ConsoleApp {
+    + main(args : String[]) {static}
+  }
+}
+
+package clinic.persistence {
+  class ClinicStore <<facade>> {
+    + ClinicStore(db : Database)
+    + load() : Clinic
+    + save(clinic : Clinic)
+    + count(table : String) : int
+  }
+  class Database {
+    - connection : Connection
+    + open(path : String) : Database {static}
+    + inMemory() : Database {static}
+    + inTransaction(work : Work<T>) : T
+    + query(work : Work<T>) : T
+    + close()
+  }
+  class "IdentityMap<K, V>" as IdentityMap {
+    + put(key : K, value : V)
+    + get(key : K) : V
+  }
+  class DataAccessException <<exception>>
+
+  class ResourceMapper {
+    + loadAll(c, clinic) : IdentityMap<String, Resource>
+    + save(c, r : Resource)
+  }
+  class MedicalServiceMapper {
+    + loadAll(c, clinic, resources) : IdentityMap<String, MedicalService>
+    + save(c, s : MedicalService)
+  }
+  class ProfessionalMapper {
+    + loadAll(c, clinic) : IdentityMap<String, Professional>
+    + save(c, p : Professional)
+  }
+  class AvailabilitySlotMapper {
+    + loadAll(c, clinic, professionals) : IdentityMap<Integer, AvailabilitySlot>
+    + save(c, s : AvailabilitySlot)
+  }
+  class PatientMapper {
+    + loadAll(c, clinic) : IdentityMap<Integer, Patient>
+    + save(c, p : Patient)
+  }
+  class AppointmentMapper {
+    + loadAll(c, clinic, patients, slots, services, resources)
+    + saveAll(c, appointments : List<Appointment>)
+  }
+}
+
+package clinic.domain {
+  class Clinic {
+    + restoreProfessional(p : Professional)
+    + isEmpty() : boolean
+  }
+  class Schedule {
+    + restoreSlot(s : AvailabilitySlot)
+  }
+  class PatientRegistry {
+    + restore(p : Patient)
+  }
+  class AppointmentBook {
+    + restore(a : Appointment)
+  }
+  class ResourcePool {
+    + restoreAllocation(ra : ResourceAllocation)
+  }
+  class Appointment {
+    + restore(id, channel, status, patient, slot, service, allocations) : Appointment {static}
+  }
+}
+
+ConsoleApp ..> ClinicStore : load() at start\nsave() after each operation
+ClinicStore --> "1" Database
+ClinicStore *-- ResourceMapper
+ClinicStore *-- MedicalServiceMapper
+ClinicStore *-- ProfessionalMapper
+ClinicStore *-- AvailabilitySlotMapper
+ClinicStore *-- PatientMapper
+ClinicStore *-- AppointmentMapper
+ClinicStore ..> Clinic : builds / reads
+ResourceMapper ..> IdentityMap
+AppointmentMapper ..> IdentityMap
+Database ..> DataAccessException : throws
+
+ProfessionalMapper ..> Clinic
+AvailabilitySlotMapper ..> Schedule
+PatientMapper ..> PatientRegistry
+AppointmentMapper ..> AppointmentBook
+AppointmentMapper ..> ResourcePool
+AppointmentMapper ..> Appointment
+
+note bottom of ClinicStore
+  load(): tables read in FK order — resource, medical_service
+  (+ resource_requirement), professional, availability_slot,
+  patient, appointment (+ resource_allocation).
+  save(): same order, one transaction (all or nothing).
+end note
+class AppointmentController
+class AvailabilitySearchController
+class CalendarExportController
+class CalendarExportCriteria <<record>>
+class CalendarEvent <<record>>
+interface CalendarGateway
+class ICal4jGateway
+class Referral <<record>>
+class Professional
+class Patient
+class AvailabilitySlot
+class TimeSlot <<record>>
+class MedicalService
+class Resource
+class ResourceAllocation <<record>>
+class ResourceRequirement <<record>>
+class SearchCriteria <<record>>
+ConsoleApp --> AppointmentController
+ConsoleApp --> AvailabilitySearchController
+ConsoleApp --> CalendarExportController
+ConsoleApp ..> ICal4jGateway
+ConsoleApp ..> CalendarExportCriteria
+AppointmentController --> Clinic
+AvailabilitySearchController --> Clinic
+AvailabilitySearchController ..> SearchCriteria
+CalendarExportController --> Clinic
+CalendarExportController --> CalendarGateway
+CalendarExportController ..> CalendarExportCriteria
+CalendarExportController ..> CalendarEvent
+ICal4jGateway ..|> CalendarGateway
+CalendarGateway ..> CalendarEvent
+Clinic *-- Schedule
+Clinic *-- PatientRegistry
+Clinic *-- AppointmentBook
+Clinic *-- ResourcePool
+Clinic --> "0..*" Professional
+Clinic --> "0..*" MedicalService
+Schedule --> "0..*" AvailabilitySlot
+PatientRegistry --> "0..*" Patient
+AppointmentBook --> "0..*" Appointment
+Appointment --> "0..1" Patient
+Appointment --> "0..1" AvailabilitySlot
+Appointment --> "0..1" MedicalService
+Appointment *-- "0..1" Referral
+Appointment *-- "0..*" ResourceAllocation
+AvailabilitySlot --> Professional
+AvailabilitySlot --> TimeSlot
+MedicalService *-- "0..*" ResourceRequirement
+ResourceRequirement --> Resource
+ResourceAllocation --> Resource
+ResourceAllocation --> TimeSlot
+ResourcePool --> "0..*" Resource
+ResourcePool --> "0..*" ResourceAllocation
+AppointmentMapper ..> Referral
+@enduml

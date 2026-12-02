@@ -1,0 +1,61 @@
+@startuml
+actor "Administrative Staff" as Staff
+boundary ConsoleApp as UI
+control CalendarExportController as C
+entity Clinic as Clinic
+entity AppointmentBook as Book
+entity Appointment as A
+entity AvailabilitySlot as S
+entity Professional as P
+entity TimeSlot as T
+participant CalendarExportCriteria as Criteria
+participant CalendarEvent as E
+participant "gateway : ICal4jGateway" as G
+participant CalendarOutputter as Lib
+Staff -> UI : choose professional export
+UI -> Clinic : getProfessionals()
+Clinic --> UI : professionals
+Staff -> UI : ID, date, filename
+UI -> Criteria : new(type, value, startDate)
+UI -> C : exportAppointments(criteria, path)
+C -> Clinic : getAppointments()
+Clinic --> C : book
+C -> Book : getAll()
+Book --> C : appointments
+loop each appointment
+ C -> A : isBooked()
+ alt booked
+ C -> A : getTime()
+ A -> S : getTime()
+ S --> A : time
+ A --> C : time
+ C -> T : date()
+ alt date matches
+ C -> A : getSlot()
+ C -> S : getProfessional()
+ C -> P : getId()
+ alt ID matches
+ C -> A : getTime()
+ C -> A : getId()
+ C -> T : date(), start(), end()
+ C -> E : new(uid, start, end)
+ end
+ end
+ end
+end
+alt events exist
+ C -> G : export(events, path)
+ G -> Lib : output(calendar, stream)
+ alt success
+ C --> UI : count
+ UI --> Staff : saved path
+ else IOException
+ G --> C : exception
+ C --> UI : exception
+ UI --> Staff : export failed
+ end
+else no events
+ C --> UI : 0
+ UI --> Staff : no matching appointments
+end
+@enduml

@@ -1,4 +1,4 @@
-# Clinic Appointment System – Iteration III: Persistence (SQLite)
+# Clinic Appointment System – Iteration III
 
 All domain objects are stored in SQLite: professionals, availability slots, patients,
 resources, medical services (with their resource requirements), appointments and resource allocations.
@@ -6,7 +6,7 @@ The app loads the database when it starts and saves after every operation, so da
 
 ## Run
 ```bash
-mvn test                                                 # booking tests + persistence tests (real SQLite)
+mvn test                                                 # booking, persistence and calendar export tests
 mvn -q compile exec:java                                 # menu, data kept in ./clinic.db
 mvn -q compile exec:java -Dexec.args="--db other.db"     # use another database file
 mvn -q compile exec:java -Dexec.args=--reset             # delete the file and start again from sample data
@@ -38,7 +38,7 @@ at the same time, valid enum values, foreign keys (`PRAGMA foreign_keys = ON`).
 ## Files
 - `src/main/resources/schema.sql`: the schema (applied automatically; idempotent)
 - `src/main/java/clinic/persistence/`: `Database`, `ClinicStore`, the mappers, `IdentityMap`, `DataAccessException`
-- domain changes: only small `restore…` methods so mappers can rebuild objects with their saved ids/status
+- domain changes: `restore…` methods for persistence, referral support and calendar export abstractions
 - `docs/system-data-model.puml/.png`: **System Data Model** (UML)
 - `docs/persistence-class-diagram.puml/.png`: persistence classes, for the updated class diagram
 
@@ -47,3 +47,49 @@ at the same time, valid enum values, foreign keys (`PRAGMA foreign_keys = ON`).
 2. Write a `XxxMapper` with `loadAll(c, clinic, …identity maps it needs)` and `save(c, x)` (UPSERT).
 3. Call it from `ClinicStore.load()` and `save()`, placed after the tables it references.
 4. Add the table to `docs/system-data-model.puml` and a round-trip test in `PersistenceTest`.
+
+## Calendar Export (iCalendar)
+
+Administrative staff can export booked appointments to an iCalendar (`.ics`) file
+using the calendar export option in the main menu.
+
+Appointments can be filtered by:
+- Healthcare professional ID
+- Patient ID
+- Referral type
+
+The start date defaults to the current date when left blank.
+Only booked appointments are exported; cancelled appointments are excluded.
+
+Exported events contain appointment times and a generic title without confidential
+patient information, such as patient names, RAMQ numbers, insurance information
+or diagnoses.
+
+### Design (Gateway Pattern)
+
+The calendar export integration uses iCal4j through the Gateway design pattern,
+keeping the domain independent of the external calendar library.
+
+| Class | Responsibility |
+|---|---|
+| `CalendarEvent` | Represents exportable appointment information |
+| `CalendarExportCriteria` | Defines filtering criteria and start date |
+| `CalendarGateway` | Defines the calendar export interface |
+| `ICal4jGateway` | Generates the iCalendar file using iCal4j |
+| `CalendarExportController` | Filters appointments and coordinates calendar export |
+
+### Diagrams
+
+- [Updated Class Diagram](docs/class-diagram.png)
+- [Calendar Export Class Diagram](docs/calendar-class-diagram.png)
+- [Calendar Export Sequence Diagram](docs/calendar-export-sequence.png)
+
+The corresponding PlantUML source files (`.puml`) are available in the `docs/` directory.
+
+### Testing
+
+Calendar export tests can be executed using:
+
+```bash
+mvn test
+```

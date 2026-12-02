@@ -16,6 +16,12 @@
     </properties>
 
     <dependencies>
+        <!-- Iteration III: external calendar gateway library -->
+        <dependency>
+            <groupId>org.mnode.ical4j</groupId>
+            <artifactId>ical4j</artifactId>
+            <version>3.2.19</version>
+        </dependency>
         <!-- SQLite JDBC driver (persistence layer) -->
         <dependency>
             <groupId>org.xerial</groupId>

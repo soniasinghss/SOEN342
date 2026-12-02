@@ -1,6 +1,7 @@
 package clinic.persistence;
 
 import clinic.domain.Appointment;
+import clinic.domain.Referral;
 import clinic.domain.AvailabilitySlot;
 import clinic.domain.Clinic;
 import clinic.domain.MedicalService;
@@ -32,6 +33,13 @@ public class AppointmentMapper {
                         IdentityMap<Integer, AvailabilitySlot> slots,
                         IdentityMap<String, MedicalService> services,
                         IdentityMap<String, Resource> resources) throws SQLException {
+        // Iteration III: load referral data without changing existing appointment rows.
+        Map<Integer, Referral> referrals = new HashMap<>();
+        try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("SELECT * FROM appointment_referral")) {
+            while (rs.next()) referrals.put(rs.getInt("appointment_id"), new Referral(
+                    rs.getString("type"), rs.getString("referring_professional"),
+                    rs.getString("requested_specialty"), rs.getString("requested_professional")));
+        }
         Map<Integer, List<ResourceAllocation>> allocs = new HashMap<>();
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT appointment_id, resource_name, quantity, alloc_date, start_time, end_time
@@ -54,7 +62,7 @@ public class AppointmentMapper {
                 Appointment a = Appointment.restore(id,
                         Appointment.Channel.valueOf(rs.getString("channel")), status,
                         patients.get(rs.getInt("patient_id")), slots.get(rs.getInt("slot_id")),
-                        services.get(rs.getString("service_name")), mine);
+                        services.get(rs.getString("service_name")), mine, referrals.get(id));
                 // the pool and the appointment must share the same allocation objects
                 if (status == Appointment.Status.BOOKED) {
                     a.getAllocations().forEach(clinic.getResources()::restoreAllocation);
@@ -94,6 +102,22 @@ public class AppointmentMapper {
             ps.setInt(5, a.getSlot().getId());
             ps.setString(6, a.getService().getName());
             ps.executeUpdate();
+        }
+        // Save the optional dependent referral in the same transaction as the appointment.
+        try (PreparedStatement ps = c.prepareStatement("DELETE FROM appointment_referral WHERE appointment_id = ?")) {
+            ps.setInt(1, a.getId());
+            ps.executeUpdate();
+        }
+        if (a.getReferral() != null) {
+            Referral r = a.getReferral();
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO appointment_referral VALUES (?, ?, ?, ?, ?)")) {
+                ps.setInt(1, a.getId());
+                ps.setString(2, r.type());
+                ps.setString(3, r.referringProfessional());
+                ps.setString(4, r.requestedSpecialty());
+                ps.setString(5, r.requestedProfessional());
+                ps.executeUpdate();
+            }
         }
         try (PreparedStatement ps = c.prepareStatement("DELETE FROM resource_allocation WHERE appointment_id = ?")) {
             ps.setInt(1, a.getId());
