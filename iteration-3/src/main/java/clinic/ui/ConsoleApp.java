@@ -1,6 +1,13 @@
 package clinic.ui;
 
 import clinic.controller.AppointmentController;
+import clinic.controller.CalendarExportController;
+import clinic.domain.CalendarExportCriteria;
+import clinic.domain.Referral;
+import clinic.integration.ICal4jGateway;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
 import clinic.controller.AvailabilitySearchController;
 import clinic.domain.Appointment;
 import clinic.domain.AvailabilitySlot;
@@ -37,6 +44,7 @@ public class ConsoleApp {
     private final ClinicStore store;
     private final AppointmentController booking;
     private final AvailabilitySearchController search;
+    private final CalendarExportController calendarExport;
     private final Scanner in;
     private final PrintStream out;
 
@@ -45,6 +53,7 @@ public class ConsoleApp {
         this.store = store;
         this.booking = new AppointmentController(clinic);
         this.search = new AvailabilitySearchController(clinic);
+        this.calendarExport = new CalendarExportController(clinic, new ICal4jGateway());
         this.in = in;
         this.out = out;
     }
@@ -82,6 +91,7 @@ public class ConsoleApp {
             out.println();
             out.println("1) Search availability   2) Book appointment   3) Reschedule");
             out.println("4) Cancel appointment    5) List appointments  6) Database status");
+            out.println("7) Export calendar (.ics)");
             out.println("0) Exit");
             String choice = ask("> ");
             try {
@@ -92,6 +102,7 @@ public class ConsoleApp {
                     case "4" -> cancelFlow();
                     case "5" -> clinic.getAppointments().getAll().forEach(out::println);
                     case "6" -> printStatus();
+                    case "7" -> calendarExportFlow();
                     case "0" -> { return; }
                     default -> out.println("Unknown option");
                 }
@@ -139,6 +150,12 @@ public class ConsoleApp {
             out.println("Registered " + p);
         }
 
+        // Iteration III: capture referral details for future filtering and persistence.
+        String referralType = blankToNull(ask("Referral type (blank if none): "));
+        if (referralType != null) {
+            booking.recordReferral(new Referral(referralType, ask("Referring professional: "),
+                    blankToNull(ask("Requested specialty: ")), blankToNull(ask("Requested professional: "))));
+        }
         searchFlow();
         int slotId = Integer.parseInt(ask("Slot # to book: ").trim());
         String service = ask("Service [Consultation]: ");
@@ -180,6 +197,38 @@ public class ConsoleApp {
         }
         appts.forEach(a -> out.println("  " + a));
         return true;
+    }
+
+    private void calendarExportFlow() {
+        out.println("1) Professional  2) Patient  3) Referral type  0) Back");
+        try {
+            CalendarExportCriteria.FilterType type;
+            switch (ask("> ").trim()) {
+                case "1" -> {
+                    type = CalendarExportCriteria.FilterType.PROFESSIONAL;
+                    clinic.getProfessionals().forEach(p -> out.println(p.getId() + " - " + p.getFullName()));
+                }
+                case "2" -> {
+                    type = CalendarExportCriteria.FilterType.PATIENT;
+                    clinic.getPatients().getAll().forEach(p -> out.println(p.getId() + " - " + p.getFullName()));
+                }
+                case "3" -> type = CalendarExportCriteria.FilterType.REFERRAL_TYPE;
+                case "0" -> { return; }
+                default -> { out.println("Invalid filter"); return; }
+            }
+            String value = ask("Filter ID or referral type: ");
+            String date = ask("Start date (yyyy-mm-dd, blank for today): ").trim();
+            CalendarExportCriteria criteria = new CalendarExportCriteria(type, value,
+                    date.isEmpty() ? null : LocalDate.parse(date));
+            String name = ask("Output filename [appointments.ics]: ").trim();
+            Path path = Path.of(name.isEmpty() ? "appointments.ics" : name);
+            if (Files.exists(path) && !ask("Overwrite? (y/n): ").trim().equalsIgnoreCase("y")) return;
+            int count = calendarExport.exportAppointments(criteria, path);
+            out.println(count == 0 ? "No matching booked appointments." :
+                    "Exported " + count + " appointment(s) to " + path.toAbsolutePath());
+        } catch (IOException | IllegalArgumentException | java.time.DateTimeException e) {
+            out.println("Export failed: " + e.getMessage());
+        }
     }
 
     private void printStatus() {
