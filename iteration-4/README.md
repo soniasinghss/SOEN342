@@ -4,7 +4,7 @@ This `iteration-4/` folder holds the **final version of every artifact**. Earlie
 
 Team: Sonia Singh 40098260, Liyan Al-Mosaria 40251099, Hala Belamri 40221036
 
-**Demo video:** [watch here](PASTE_LINK_HERE)
+**Demo video:** https://drive.google.com/file/d/1-hjSwuDa33UAWvBX9JnT0sa0woxaIevS/view?usp=drive_link
 
 ## Final artifacts
 - [Use case diagram](docs/use-case-diagram.png)
